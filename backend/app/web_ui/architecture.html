@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepoAtlas Architecture — DevOps, CI/CD &amp; AST Pipeline</title>
+  <link rel="stylesheet" href="/static/nexa.css" />
+</head>
+<body>
+  <div class="blob-field" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+  </div>
+
+  <div id="headerMount"></div>
+
+  <main class="container" style="padding-top:46px; padding-bottom:80px;">
+    <div class="section-head" style="margin-bottom:44px;">
+      <h2>System &amp; DevOps Architecture</h2>
+      <p>Multi-stage Docker, GitHub Actions CI/CD, Redis Commit-SHA caching, and live Prometheus observability.</p>
+    </div>
+
+    <!-- Live DevOps Observability Strip -->
+    <div class="glass-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+        <h3 style="font-family:var(--font-head); margin:0;">Live Observability &amp; Health Probes</h3>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <a href="/health/ready" target="_blank" class="pill-tab active">/health/ready</a>
+          <a href="/metrics" target="_blank" class="pill-tab active">Prometheus /metrics</a>
+        </div>
+      </div>
+      <div class="grid-4" id="liveMetricsGrid">
+        <div class="feat-card"><div style="color:var(--slate);font-size:12px;">UPTIME</div><div id="mUptime" style="font-family:var(--font-head);font-size:26px;color:var(--cyan);">--</div></div>
+        <div class="feat-card"><div style="color:var(--slate);font-size:12px;">REQUESTS</div><div id="mReqs" style="font-family:var(--font-head);font-size:26px;color:var(--cyan);">--</div></div>
+        <div class="feat-card"><div style="color:var(--slate);font-size:12px;">CACHE BACKEND</div><div id="mCache" style="font-family:var(--font-head);font-size:22px;color:var(--cyan);">--</div></div>
+        <div class="feat-card"><div style="color:var(--slate);font-size:12px;">PDFS RENDERED</div><div id="mPdfs" style="font-family:var(--font-head);font-size:26px;color:var(--cyan);">--</div></div>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:32px;">
+      <article class="feat-card">
+        <div class="feat-icon">CI</div>
+        <h3>GitHub Actions CI/CD</h3>
+        <p>Automated pytest test suite, Python syntax checks, secret-leak guard, and Docker image build verification on every push.</p>
+      </article>
+      <article class="feat-card">
+        <div class="feat-icon">DK</div>
+        <h3>Multi-Stage Docker + Redis</h3>
+        <p>Non-root slim container with native HEALTHCHECK, .dockerignore hygiene, and Redis 7 commit-SHA caching via Compose.</p>
+      </article>
+      <article class="feat-card">
+        <div class="feat-icon">PR</div>
+        <h3>Prometheus &amp; Readiness Audit</h3>
+        <p>Exposes /metrics in Prometheus OpenMetrics format and scores any analyzed GitHub repo on 9 DevOps maturity controls.</p>
+      </article>
+    </div>
+
+    <div class="glass-panel">
+      <h3 style="font-family:var(--font-head); margin:0 0 14px;">End-to-End Pipeline Diagram</h3>
+      <img src="/assets/showcase-arch.jpg" alt="RepoAtlas System Architecture" style="width:100%; border-radius:14px; border:1px solid var(--glass-border); display:block;" />
+    </div>
+  </main>
+
+  <div id="footerMount"></div>
+  <script src="/static/nexa_shell.js"></script>
+  <script>
+    fetch("/api/metrics")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (m) {
+        if (!m) return;
+        document.getElementById("mUptime").textContent = m.uptime_seconds + "s";
+        document.getElementById("mReqs").textContent = m.requests_total;
+        document.getElementById("mCache").textContent = m.cache_backend || "in-memory";
+        document.getElementById("mPdfs").textContent = m.pdf_renders_total;
+      })
+      .catch(function () {});
+  </script>
+</body>
+</html>

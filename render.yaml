@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: repoatlas
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: REDIS_URL
+        sync: false

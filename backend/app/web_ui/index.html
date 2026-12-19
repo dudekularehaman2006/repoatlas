@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="color-scheme" content="dark" />
+  <title>Stop Digging Through Dashboards</title>
+  <script>
+    (function () {
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!reduce) {
+        document.documentElement.classList.add("motion-pending");
+        window.__motionFallback = setTimeout(function () {
+          document.documentElement.classList.remove("motion-pending");
+        }, 3500);
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Reference Sans", Arial, sans-serif;
+      --font-display: "Reference Display", "Reference Sans", Arial, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      color: #fff;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, a {
+      font-family: inherit;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button:focus-visible, a:focus-visible, input:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      button, a {
+        transition: filter 140ms ease, opacity 140ms ease;
+      }
+      button:hover, a:hover {
+        filter: brightness(1.08);
+      }
+    }
+
+    /* Layout Architecture */
+    .viewport {
+      position: fixed;
+      inset: 0;
+      isolation: isolate;
+      background: #000;
+    }
+
+    .screen {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+
+      /* Desktop CSS variables (exact) */
+      --gutter-start: clamp(36px, 4.177vw, 96px);
+      --gutter-end: clamp(36px, 4.04vw, 96px);
+      --header-top: clamp(20px, 2.264vh, 30px);
+      --hero-bottom: clamp(34px, 5.19vh, 64px);
+      --display-size: clamp(58px, 7.64vh, 88px);
+      --display-leading: clamp(72px, 9.34vh, 106px);
+      --copy-size: clamp(14px, 1.70vh, 19px);
+      --copy-leading: clamp(19px, 2.17vh, 24px);
+      --title-copy-gap: clamp(15px, 2.08vh, 24px);
+      --copy-cta-gap: clamp(24px, 3.11vh, 36px);
+      --cta-width: clamp(142px, 15.09vh, 168px);
+      --cta-height: clamp(38px, 3.96vh, 44px);
+      --compact-control-font-size: clamp(17px, 1.75vh, 19px);
+      --action-control-font-size: clamp(17px, 1.78vh, 19.5px);
+      --primary-control-font-size: clamp(17px, 1.77vh, 19.25px);
+      --control-inline-nudge: -1px;
+      --control-baseline-shift: clamp(1px, .19vh, 2px);
+      --copy-optical-shift: clamp(0px, .1vh, 1px);
+      --watch-baseline-shift: clamp(2px, .38vh, 4px);
+      --card-width: clamp(150px, 18.96vh, 215px);
+    }
+
+    .background {
+      position: absolute;
+      inset: 0;
+      z-index: -3;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .screen::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(0, 0, 0, .03), transparent 24%, transparent 82%, rgba(0, 0, 0, .05)),
+        radial-gradient(ellipse at 44% 54%, transparent 30%, rgba(0, 0, 0, .055) 100%);
+    }
+
+    /* Header */
+    .header {
+      position: absolute;
+      inset: var(--header-top) var(--gutter-end) auto var(--gutter-start);
+      height: 48px;
+      display: flex;
+      align-items: flex-start;
+      white-space: nowrap;
+      z-index: 20;
+    }
+
+    .brand {
+      position: relative;
+      top: 10px;
+      display: inline-flex;
+      width: 25px;
+      height: 25px;
+      flex: 0 0 auto;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3));
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: flex-start;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .nav {
+      position: relative;
+      top: 9px;
+      margin-left: clamp(36px, 3.03vw, 48px);
+      display: flex;
+      align-items: flex-start;
+      gap: clamp(32px, 2.9vw, 43px);
+    }
+
+    .nav a {
+      position: relative;
+      font-size: 16px;
+      font-weight: 430;
+      letter-spacing: -.36px;
+      color: rgba(229, 229, 230, .77);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, .55);
+      cursor: pointer;
+    }
+
+    .nav a:first-child { top: -3px; }
+    .nav a:nth-child(4) { margin-left: 1px; }
+
+    .nav a.active {
+      color: #fff;
+    }
+
+    .nav a.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -8px;
+      width: 44px;
+      height: 2px;
+      background: rgba(255, 255, 255, .82);
+    }
+
+    .time-panel {
+      margin-left: auto;
+      width: 211px;
+      height: 48px;
+      padding-left: 8px;
+      border-left: 2px solid rgba(230, 230, 230, .52);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .time-label {
+      font-size: 15px;
+      font-weight: 420;
+      line-height: 18px;
+      color: rgba(240, 240, 240, .77);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+    }
+
+    .time-value {
+      font-size: 15px;
+      font-weight: 440;
+      line-height: 18px;
+      color: rgba(255, 255, 255, .93);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+    }
+
+    .sign-up {
+      margin-left: clamp(20px, 1.95vw, 29px);
+      width: 109px;
+      height: 42px;
+      border: 0;
+      border-radius: 7px;
+      background: #fff;
+      color: #101010;
+      font-size: var(--compact-control-font-size);
+      font-weight: 460;
+      letter-spacing: -.34px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: var(--control-baseline-shift);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .72),
+        0 1px 5px rgba(0, 0, 0, .34);
+    }
+
+    .menu-toggle {
+      display: none;
+      margin-left: auto;
+      width: 46px;
+      height: 46px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      background: linear-gradient(145deg, rgba(24, 22, 20, .80), rgba(5, 12, 14, .86));
+      backdrop-filter: blur(14px) saturate(108%);
+      color: #fff;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      box-shadow:
+        0 2px 10px rgba(0, 0, 0, .44),
+        0 0 0 1px rgba(255, 255, 255, .05) inset;
+    }
+
+    .menu-toggle .bar {
+      transition: transform 220ms ease, opacity 180ms ease;
+      transform-origin: center;
+    }
+    .header.menu-open .menu-toggle .bar-1 {
+      transform: translateY(4px) rotate(45deg);
+    }
+    .header.menu-open .menu-toggle .bar-2 {
+      transform: translateY(-4px) rotate(-45deg);
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hero-content {
+      position: absolute;
+      left: var(--gutter-start);
+      bottom: var(--hero-bottom);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      z-index: 10;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: var(--display-size);
+      line-height: var(--display-leading);
+      font-weight: 500;
+      font-optical-sizing: auto;
+      letter-spacing: -2.1px;
+      -webkit-text-stroke: .12px currentColor;
+      white-space: nowrap;
+      text-shadow: 0 2px 2px rgba(0, 0, 0, .44);
+    }
+
+    .hero-title .line {
+      display: block;
+      transform-origin: left center;
+    }
+
+    .hero-title .line-one {
+      color: #fff;
+      transform: scaleX(.775);
+    }
+
+    .hero-title .line-two {
+      color: rgba(211, 207, 207, .78);
+      transform: scaleX(.793);
+    }
+
+    .hero-title .line-reveal {
+      display: block;
+    }
+
+    .hero-copy {
+      position: relative;
+      left: 1px;
+      margin: var(--title-copy-gap) 0 0;
+      width: clamp(390px, 31.67vw, 500px);
+      font-size: var(--copy-size);
+      line-height: var(--copy-leading);
+      font-weight: 350;
+      letter-spacing: .13px;
+      color: rgba(226, 229, 228, .84);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, .7);
+      transform: translateY(var(--copy-optical-shift));
+    }
+
+    .primary-cta {
+      position: relative;
+      margin-top: var(--copy-cta-gap);
+      width: var(--cta-width);
+      height: var(--cta-height);
+      border: 0;
+      border-radius: 7px;
+      background: #fff;
+      color: #111;
+      cursor: pointer;
+      box-shadow: 0 1px 5px rgba(0, 0, 0, .38);
+      padding: 0;
+    }
+
+    .primary-cta .label {
+      position: absolute;
+      left: 8.125%;
+      top: 50%;
+      transform: translate(var(--control-inline-nudge), calc(-50% - var(--control-baseline-shift)));
+      font-size: var(--primary-control-font-size);
+      font-weight: 450;
+      letter-spacing: -.3px;
+      white-space: nowrap;
+    }
+
+    .primary-cta .arrow-box {
+      position: absolute;
+      right: 3.125%;
+      top: 14.286%;
+      width: 20.625%;
+      height: 71.429%;
+      border-radius: 7px;
+      background: #070909;
+      display: grid;
+      place-items: center;
+    }
+
+    /* Demo Card (Bottom-Right Glass) */
+    .demo-card {
+      position: absolute;
+      right: var(--gutter-end);
+      bottom: var(--hero-bottom);
+      width: var(--card-width);
+      aspect-ratio: 201 / 265;
+      container-type: inline-size;
+      border: 1px solid rgba(255, 255, 255, .13);
+      border-radius: clamp(12px, 1.52vh, 18px);
+      background: linear-gradient(145deg, rgba(24, 22, 20, .80), rgba(5, 12, 14, .86));
+      box-shadow:
+        0 2px 10px rgba(0, 0, 0, .44),
+        0 0 0 3px rgba(255, 255, 255, .035) inset,
+        0 0 0 1px rgba(0, 0, 0, .9);
+      backdrop-filter: blur(14px) saturate(108%);
+      z-index: 10;
+    }
+
+    .demo-visual {
+      position: absolute;
+      left: 3.5cqw;
+      top: 4cqw;
+      width: 92.5cqw;
+      height: 92cqw;
+      border-radius: 4cqw;
+      background: #101a1e;
+      overflow: hidden;
+    }
+
+    .demo-visual img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      filter: brightness(.89) saturate(.93) contrast(1.03);
+    }
+
+    .demo-visual .play {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 29cqw;
+      height: 29cqw;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, .34);
+      background: rgba(3, 5, 7, .47);
+      backdrop-filter: blur(4px);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .watch-button {
+      position: absolute;
+      left: 3.5cqw;
+      right: 3.5cqw;
+      bottom: 4cqw;
+      height: 26cqw;
+      border-radius: 4cqw;
+      border: 1px solid rgba(255, 255, 255, .21);
+      background: linear-gradient(145deg, rgba(26, 34, 36, .86), rgba(16, 29, 33, .9));
+      backdrop-filter: blur(14px) saturate(108%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
+      color: #fff;
+      font-size: var(--action-control-font-size);
+      font-weight: 430;
+      letter-spacing: -.2px;
+      cursor: pointer;
+      padding-bottom: var(--watch-baseline-shift);
+    }
+
+    /* =====================================================================
+       ENTRANCE MOTION TIMELINE (Exact Choreography)
+       ===================================================================== */
+    .motion-pending .brand,
+    .motion-pending .nav a,
+    .motion-pending .time-panel,
+    .motion-pending .sign-up,
+    .motion-pending .menu-toggle,
+    .motion-pending .hero-copy,
+    .motion-pending .primary-cta,
+    .motion-pending .demo-card {
+      opacity: 0;
+    }
+
+    .motion-pending .hero-title .line {
+      overflow: hidden;
+    }
+    .motion-pending .hero-title .line-reveal {
+      transform: translate3d(0, 110%, 0) skewY(2deg);
+    }
+
+    @keyframes entrance-brand {
+      from { opacity: 0; transform: translate3d(0, 7px, 0) scale(.94); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes entrance-nav {
+      from { opacity: 0; transform: translate3d(0, 6px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes entrance-action {
+      from { opacity: 0; transform: translate3d(0, 8px, 0) scale(.985); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes entrance-line {
+      from { transform: translate3d(0, 110%, 0) skewY(2deg); }
+      to { transform: translate3d(0, 0, 0) skewY(0deg); }
+    }
+    @keyframes entrance-copy {
+      from { opacity: 0; transform: translate3d(0, 10px, 0); }
+      to { opacity: 1; transform: translate3d(0, var(--copy-optical-shift), 0); }
+    }
+    @keyframes entrance-card {
+      from { opacity: 0; transform: translate3d(0, 12px, 0) scale(.968); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+
+    .motion-pending .brand { animation: entrance-brand 580ms cubic-bezier(.16, 1, .3, 1) 60ms forwards; }
+    .motion-pending .nav a:nth-child(1) { animation: entrance-nav 480ms cubic-bezier(.16, 1, .3, 1) 130ms forwards; }
+    .motion-pending .nav a:nth-child(2) { animation: entrance-nav 480ms cubic-bezier(.16, 1, .3, 1) 175ms forwards; }
+    .motion-pending .nav a:nth-child(3) { animation: entrance-nav 480ms cubic-bezier(.16, 1, .3, 1) 220ms forwards; }
+    .motion-pending .nav a:nth-child(4) { animation: entrance-nav 480ms cubic-bezier(.16, 1, .3, 1) 265ms forwards; }
+    .motion-pending .time-panel { animation: entrance-nav 520ms cubic-bezier(.16, 1, .3, 1) 180ms forwards; }
+    .motion-pending .sign-up { animation: entrance-action 520ms cubic-bezier(.16, 1, .3, 1) 220ms forwards; }
+    .motion-pending .menu-toggle { animation: entrance-action 520ms cubic-bezier(.16, 1, .3, 1) 140ms forwards; }
+    .motion-pending .hero-title .line-one .line-reveal { animation: entrance-line 800ms cubic-bezier(.22, 1, .36, 1) 300ms forwards; }
+    .motion-pending .hero-title .line-two .line-reveal { animation: entrance-line 850ms cubic-bezier(.22, 1, .36, 1) 440ms forwards; }
+    .motion-pending .hero-copy { animation: entrance-copy 620ms cubic-bezier(.16, 1, .3, 1) 740ms forwards; }
+    .motion-pending .primary-cta { animation: entrance-action 560ms cubic-bezier(.16, 1, .3, 1) 960ms forwards; }
+    .motion-pending .demo-card {
+      transform-origin: 82% 50%;
+      animation: entrance-card 920ms cubic-bezier(.22, 1, .36, 1) 1040ms forwards;
+    }
+
+    /* =====================================================================
+       RESPONSIVE BREAKPOINTS (Tablet & Mobile)
+       ===================================================================== */
+    @media (min-width: 620px) and (max-width: 790px), (min-width: 620px) and (max-width: 1100px) and (orientation: portrait) {
+      .menu-toggle { display: inline-flex; }
+      .header-actions {
+        position: absolute;
+        top: 56px;
+        right: 0;
+        width: min(324px, calc(100vw - 2 * var(--gutter-start)));
+        flex-direction: column;
+        padding: 18px;
+        gap: 16px;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, .15);
+        background: linear-gradient(145deg, rgba(24, 22, 20, .88), rgba(5, 12, 14, .92));
+        backdrop-filter: blur(18px) saturate(110%);
+        box-shadow: 0 18px 42px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .08);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-8px) scale(.985);
+        transition: opacity 220ms ease, transform 220ms ease, visibility 220ms ease;
+      }
+      .header.menu-open .header-actions {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(0) scale(1);
+      }
+      .nav {
+        top: 0;
+        margin-left: 0;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .nav a:first-child { top: 0; }
+      .nav a:nth-child(4) { margin-left: 0; }
+      .time-panel { margin-left: 0; width: 100%; height: auto; gap: 4px; }
+      .sign-up { margin-left: 0; width: 100%; }
+    }
+
+    @media (max-width: 619px) {
+      .screen {
+        --mobile-gutter: clamp(18px, 5vw, 28px);
+        --gutter-start: var(--mobile-gutter);
+        --gutter-end: var(--mobile-gutter);
+        --header-top: max(18px, env(safe-area-inset-top));
+        --hero-bottom: max(22px, env(safe-area-inset-bottom));
+        --display-size: clamp(36px, 9.8vw, 52px);
+        --display-leading: clamp(42px, 11vw, 60px);
+        --card-width: clamp(122px, 34vw, 156px);
+      }
+      .menu-toggle { display: inline-flex; }
+      .header-actions {
+        position: absolute;
+        top: 56px;
+        right: 0;
+        width: min(340px, calc(100vw - 2 * var(--mobile-gutter)));
+        flex-direction: column;
+        padding: 18px;
+        gap: 16px;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, .15);
+        background: linear-gradient(145deg, rgba(24, 22, 20, .88), rgba(5, 12, 14, .92));
+        backdrop-filter: blur(18px) saturate(110%);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-8px) scale(.985);
+        transition: opacity 220ms ease, transform 220ms ease, visibility 220ms ease;
+      }
+      .header.menu-open .header-actions {
+        opacity: 1;
+        visibility: visible;
+        transform: translateY(0) scale(1);
+      }
+      .nav { top: 0; margin-left: 0; flex-direction: column; gap: 14px; }
+      .nav a:first-child, .nav a:nth-child(4) { top: 0; margin-left: 0; }
+      .time-panel { margin-left: 0; width: 100%; height: auto; gap: 4px; }
+      .sign-up { margin-left: 0; width: 100%; }
+      .hero-title .line-one { transform: scaleX(.78); }
+      .hero-title .line-two { transform: scaleX(.55); }
+      .hero-copy { width: calc(100vw - 2 * var(--mobile-gutter)); }
+      .hero-copy br { display: none; }
+      .demo-card {
+        bottom: auto;
+        top: clamp(176px, 32svh, 300px);
+      }
+    }
+
+    @media (max-height: 540px) and (orientation: landscape) {
+      .screen {
+        --display-size: clamp(34px, 8vh, 48px);
+        --display-leading: clamp(40px, 9.2vh, 56px);
+        --hero-bottom: 18px;
+      }
+    }
+
+    /* =====================================================================
+       DARK-GLASS OVERLAY PANELS (RepoAtlas Studio & Rehaman Profile)
+       Hidden by default; shares the exact dark glass language
+       ===================================================================== */
+    .glass-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, .62);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .glass-modal-backdrop.open { display: flex; }
+
+    .glass-modal {
+      width: min(1040px, 100%);
+      max-height: 88vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, .15);
+      background: linear-gradient(145deg, rgba(24, 22, 20, .88), rgba(5, 12, 14, .94));
+      box-shadow:
+        0 24px 64px rgba(0, 0, 0, .75),
+        0 0 0 1px rgba(255, 255, 255, .04) inset;
+      backdrop-filter: blur(18px) saturate(110%);
+      color: #fff;
+    }
+
+    .modal-head {
+      padding: 16px 22px;
+      border-bottom: 1px solid rgba(255, 255, 255, .1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      background: rgba(255, 255, 255, .06);
+      color: #fff;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .modal-body {
+      padding: 18px 22px;
+      overflow-y: auto;
+      flex: 1 1 auto;
+    }
+
+    .studio-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .studio-tab {
+      background: rgba(255, 255, 255, .05);
+      border: 1px solid rgba(255, 255, 255, .14);
+      color: rgba(255, 255, 255, .75);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .studio-tab.active {
+      background: #fff;
+      color: #070909;
+      border-color: #fff;
+    }
+
+    .input-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .input-bar input {
+      flex: 1;
+      min-width: 220px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      background: rgba(0, 0, 0, .45);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    .btn-white {
+      background: #fff;
+      color: #070909;
+      border: 0;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 500;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-glass {
+      background: linear-gradient(145deg, rgba(26, 34, 36, .86), rgba(16, 29, 33, .9));
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, .21);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .sec-split {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    @media (max-width: 720px) { .sec-split { grid-template-columns: 1fr; } }
+
+    .sec-nav button {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: rgba(255, 255, 255, .7);
+      padding: 8px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .sec-nav button.active {
+      background: rgba(255, 255, 255, .08);
+      border-color: rgba(255, 255, 255, .2);
+      color: #fff;
+    }
+
+    .sec-pane { display: none; }
+    .sec-pane.active { display: block; }
+
+    .glass-subcard {
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 10px;
+      padding: 14px;
+      background: rgba(0, 0, 0, .35);
+      font-size: 13.5px;
+    }
+    pre.glass-code {
+      margin: 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, .65);
+      border: 1px solid rgba(255, 255, 255, .1);
+      color: #e5e5e6;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      overflow-x: auto;
+      max-height: 310px;
+    }
+    .social-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .social-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, .2);
+      background: rgba(255, 255, 255, .06);
+      font-size: 13.5px;
+    }
+  </style>
+</head>
+<body>
+  <main class="viewport">
+    <section class="screen" id="screen">
+      <video class="background" autoplay muted loop playsinline disablepictureinpicture aria-hidden="true">
+        <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260808_064556_051587f1-74a1-4336-8c05-4dde3594ed05.mp4" type="video/mp4" />
+      </video>
+
+      <header class="header" id="siteHeader">
+        <a class="brand" href="#top" aria-label="Vantage home">
+          <svg width="25" height="25" viewBox="0 0 25 25" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <clipPath id="brandDisc">
+                <circle cx="12.5" cy="12.5" r="12.5" />
+              </clipPath>
+            </defs>
+            <g clip-path="url(#brandDisc)">
+              <rect width="25" height="25" fill="#ededed" />
+              <path d="M12.5 1.5L19.5 12.5L12.5 23.5L5.5 12.5Z" fill="#050606" />
+              <path d="M12.5 4.2L17.2 12.5L12.5 20.8L12.5 4.2Z" fill="#737778" />
+              <path d="M12.5 7.2L15.4 12.5L12.5 17.8L9.6 12.5Z" fill="#fafafa" />
+              <path d="M12.5 9.8L14.1 12.5L12.5 15.2L10.9 12.5Z" fill="#0a0b0b" />
+            </g>
+          </svg>
+        </a>
+
+        <div class="header-actions" id="tablet-navigation">
+          <nav class="nav" aria-label="Primary">
+            <a href="#home" class="active" data-nav="home">Home</a>
+            <a href="#about" data-nav="about">About</a>
+            <a href="#services" data-nav="services">Services</a>
+            <a href="#contact" data-nav="contact">Contact</a>
+          </nav>
+
+          <div class="time-panel">
+            <span class="time-label">Timezone</span>
+            <span class="time-value">9:47 PM&nbsp; &bull; &nbsp;14 July 2026</span>
+          </div>
+
+          <button class="sign-up" type="button" id="signUpBtn">Sign Up</button>
+        </div>
+
+        <button class="menu-toggle" type="button" id="menuToggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="tablet-navigation">
+          <svg width="20" height="14" viewBox="0 0 20 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line class="bar bar-1" x1="1" y1="3" x2="19" y2="3" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" />
+            <line class="bar bar-2" x1="1" y1="11" x2="19" y2="11" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      <section class="hero">
+        <div class="hero-content">
+          <h1 class="hero-title">
+            <span class="line line-one"><span class="line-reveal">Stop Digging</span></span>
+            <span class="line line-two"><span class="line-reveal">Through Dashboards.</span></span>
+          </h1>
+
+          <p class="hero-copy">
+            Your metrics are scattered across a dozen dashboards.<br>
+            Vantage bring them into one clear signal, so every<br>
+            decision is backed by data you actually trust.
+          </p>
+
+          <button class="primary-cta" type="button" id="getStartedBtn">
+            <span class="label">Get Started</span>
+            <span class="arrow-box" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2.5 7H11.5M11.5 7L7.5 3M11.5 7L7.5 11" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+          </button>
+        </div>
+
+        <article class="demo-card">
+          <div class="demo-visual">
+            <img src="/assets/watch-demo-thumbnail.png" alt="Abstract red and blue smoke" />
+            <button class="play" type="button" id="playDemoBtn" aria-label="Play demo">
+              <svg width="16" height="18" viewBox="0 0 16 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 2.3L14 9L3 15.7V2.3Z" fill="#ffffff" />
+              </svg>
+            </button>
+          </div>
+          <button class="watch-button" type="button" id="watchDemoBtn">Watch Demo</button>
+        </article>
+      </section>
+    </section>
+  </main>
+
+  <!-- RepoAtlas Studio Dark-Glass Modal (Opens on Get Started / Services) -->
+  <div class="glass-modal-backdrop" id="studioModal" role="dialog" aria-modal="true" aria-label="RepoAtlas Studio">
+    <div class="glass-modal">
+      <div class="modal-head">
+        <strong style="font-size:15px; letter-spacing:-0.2px;">RepoAtlas &mdash; GitHub Repository &amp; PDF Dossier Engine</strong>
+        <button class="modal-close" type="button" data-close="studioModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="studio-tabs">
+          <button class="studio-tab active" type="button" data-rmode="url">GitHub URL</button>
+          <button class="studio-tab" type="button" data-rmode="user">GitHub Username</button>
+          <button class="studio-tab" type="button" data-rmode="local">Local Folder (Offline)</button>
+        </div>
+
+        <div id="rmode-url" class="input-bar">
+          <input id="repoUrlIn" type="text" value="https://github.com/fastapi/fastapi" placeholder="https://github.com/owner/repo" />
+          <button id="runUrlBtn" class="btn-white" type="button">Generate Blueprint</button>
+        </div>
+        <div id="rmode-user" class="input-bar" style="display:none;">
+          <input id="repoUserIn" type="text" placeholder="GitHub username (e.g. tiangolo)" />
+          <button id="runUserBtn" class="btn-white" type="button">Load Repos</button>
+        </div>
+        <div id="rmode-local" class="input-bar" style="display:none;">
+          <input id="repoLocalIn" type="text" value=".." placeholder="Local folder path (e.g. ..)" />
+          <button id="runLocalBtn" class="btn-white" type="button">Analyze Local Folder</button>
+        </div>
+
+        <div id="userReposBox" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;"></div>
+        <div id="studioMsg" style="font-size:13px; color:rgba(226,229,228,.8); margin-bottom:8px;"></div>
+
+        <div id="studioResults" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong id="bpTitle" style="font-size:15px;"></strong>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-white" id="btnExportPdf" type="button">Download Clickable PDF</button>
+              <button class="btn-glass" id="btnExportHtml" type="button">Sectioned HTML</button>
+              <button class="btn-glass" id="btnExportMd" type="button">Markdown</button>
+            </div>
+          </div>
+
+          <div class="sec-split">
+            <div class="sec-nav">
+              <button class="active" type="button" data-sec="lic">1. License &amp; Ethics</button>
+              <button type="button" data-sec="dl">2. Software &amp; Downloads</button>
+              <button type="button" data-sec="setup">3. Prerequisites &amp; Setup</button>
+              <button type="button" data-sec="arch">4. AST Architecture</button>
+              <button type="button" data-sec="tree">5. Folder Structure</button>
+              <button type="button" data-sec="code">6. Code Explorer</button>
+            </div>
+            <div>
+              <div class="sec-pane active glass-subcard" id="sec-lic"></div>
+              <div class="sec-pane glass-subcard" id="sec-dl"></div>
+              <div class="sec-pane glass-subcard" id="sec-setup"></div>
+              <div class="sec-pane glass-subcard" id="sec-arch"></div>
+              <div class="sec-pane glass-subcard" id="sec-tree"></div>
+              <div class="sec-pane glass-subcard" id="sec-code">
+                <div id="codeFileTabs" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;"></div>
+                <div id="codeFileMeta" style="font-size:12px; color:rgba(255,255,255,.72); margin-bottom:6px;"></div>
+                <pre class="glass-code" id="codeFileBody"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- About / Contact Modal (Rehaman Profile & Clickable Social Links) -->
+  <div class="glass-modal-backdrop" id="aboutModal" role="dialog" aria-modal="true" aria-label="About Rehaman">
+    <div class="glass-modal" style="max-width:620px;">
+      <div class="modal-head">
+        <strong style="font-size:15px;">About Developer &amp; Contact</strong>
+        <button class="modal-close" type="button" data-close="aboutModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <h2 style="margin:0 0 4px; font-size:22px; font-weight:500;" id="aboutDevName">Rehaman</h2>
+        <p style="margin:0 0 10px; color:rgba(226,229,228,.75); font-size:14px;" id="aboutDevRole">Software Architect &amp; Full-Stack Developer &bull; Lovely Professional University</p>
+        <p style="margin:0 0 14px; font-size:14px; color:rgba(226,229,228,.85);" id="aboutDevBio"></p>
+        <div class="social-row" id="aboutSocialLinks"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      /* Entrance Motion Cleanup */
+      var demoCard = document.querySelector(".demo-card");
+      if (demoCard) {
+        demoCard.addEventListener("animationend", function () {
+          document.documentElement.classList.remove("motion-pending");
+          if (window.__motionFallback) clearTimeout(window.__motionFallback);
+        }, { once: true });
+      }
+
+      /* Responsive Hamburger Menu + Inert Handling */
+      var header = document.getElementById("siteHeader");
+      var toggle = document.getElementById("menuToggle");
+      var navPanel = document.getElementById("tablet-navigation");
+
+      function syncInert() {
+        var toggleVisible = getComputedStyle(toggle).display !== "none";
+        var isOpen = header.classList.contains("menu-open");
+        navPanel.inert = toggleVisible && !isOpen;
+        toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      }
+
+      function closeMenu() {
+        header.classList.remove("menu-open");
+        syncInert();
+      }
+
+      toggle.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var willOpen = !header.classList.contains("menu-open");
+        header.classList.toggle("menu-open", willOpen);
+        syncInert();
+        if (willOpen) {
+          var firstLink = navPanel.querySelector("a");
+          if (firstLink) firstLink.focus();
+        }
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          closeMenu();
+          document.querySelectorAll(".glass-modal-backdrop.open").forEach(function (m) {
+            m.classList.remove("open");
+          });
+        }
+      });
+
+      document.addEventListener("pointerdown", function (e) {
+        if (header.classList.contains("menu-open") && !header.contains(e.target)) {
+          closeMenu();
+        }
+      });
+
+      window.addEventListener("resize", syncInert);
+      syncInert();
+
+      /* Modal Helpers */
+      function openModal(id) {
+        closeMenu();
+        document.getElementById(id).classList.add("open");
+      }
+      document.querySelectorAll("[data-close]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.getElementById(btn.dataset.close).classList.remove("open");
+        });
+      });
+      document.querySelectorAll(".glass-modal-backdrop").forEach(function (bg) {
+        bg.addEventListener("click", function (e) {
+          if (e.target === bg) bg.classList.remove("open");
+        });
+      });
+
+      /* Nav & CTA Triggers */
+      document.getElementById("getStartedBtn").addEventListener("click", function () { openModal("studioModal"); });
+      document.getElementById("signUpBtn").addEventListener("click", function () { openModal("studioModal"); });
+      document.getElementById("watchDemoBtn").addEventListener("click", function () { openModal("studioModal"); });
+      document.getElementById("playDemoBtn").addEventListener("click", function () { openModal("studioModal"); });
+
+      navPanel.querySelectorAll("a").forEach(function (a) {
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          var target = a.dataset.nav;
+          closeMenu();
+          if (target === "services") openModal("studioModal");
+          else if (target === "about" || target === "contact") openModal("aboutModal");
+        });
+      });
+
+      /* Load Rehaman Developer Profile (No semester mentioned) */
+      fetch("/api/developer")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (dev) {
+          if (!dev) return;
+          document.getElementById("aboutDevName").textContent = dev.name || "Rehaman";
+          document.getElementById("aboutDevRole").textContent = (dev.role || "") + " • " + (dev.university || "");
+          document.getElementById("aboutDevBio").textContent = dev.bio || "";
+          var links = [];
+          if (dev.github_url) links.push('<a class="social-pill" href="' + dev.github_url + '" target="_blank" rel="noopener">GitHub</a>');
+          if (dev.linkedin_url) links.push('<a class="social-pill" href="' + dev.linkedin_url + '" target="_blank" rel="noopener">LinkedIn</a>');
+          if (dev.email) links.push('<a class="social-pill" href="mailto:' + dev.email + '">' + dev.email + '</a>');
+          document.getElementById("aboutSocialLinks").innerHTML = links.join("");
+        })
+        .catch(function () {});
+
+      /* Studio Mode Tabs & Section Tabs */
+      var activeRMode = "url";
+      var lastPayload = null;
+      var lastBp = null;
+
+      document.querySelectorAll(".studio-tab").forEach(function (t) {
+        t.addEventListener("click", function () {
+          document.querySelectorAll(".studio-tab").forEach(function (x) { x.classList.remove("active"); });
+          t.classList.add("active");
+          activeRMode = t.dataset.rmode;
+          ["url", "user", "local"].forEach(function (m) {
+            document.getElementById("rmode-" + m).style.display = m === activeRMode ? "flex" : "none";
+          });
+        });
+      });
+
+      document.querySelectorAll(".sec-nav button").forEach(function (b) {
+        b.addEventListener("click", function () {
+          document.querySelectorAll(".sec-nav button").forEach(function (x) { x.classList.remove("active"); });
+          b.classList.add("active");
+          document.querySelectorAll(".sec-pane").forEach(function (p) { p.classList.remove("active"); });
+          document.getElementById("sec-" + b.dataset.sec).classList.add("active");
+        });
+      });
+
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      function analyze(kind, value) {
+        var msg = document.getElementById("studioMsg");
+        msg.textContent = "Analyzing repository, SPDX license, and AST structure...";
+        var endpoint = kind === "local" ? "/api/analyze-local" : "/api/analyze";
+        var body = kind === "local"
+          ? { local_path: value, include_code: true, max_files: 12, output_format: "json" }
+          : { repo_url: value, include_code: true, max_files: 12, output_format: "json" };
+
+        fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.detail || "Analysis failed");
+            lastPayload = { endpoint: endpoint, body: body };
+            lastBp = res.d;
+            msg.textContent = "";
+            renderResults(res.d);
+          })
+          .catch(function (err) { msg.textContent = err.message; });
+      }
+
+      function renderResults(bp) {
+        document.getElementById("studioResults").style.display = "block";
+        document.getElementById("bpTitle").textContent = bp.repo.full_name + " (" + bp.license_audit.spdx_id + ")";
+
+        document.getElementById("sec-lic").innerHTML =
+          "<strong>" + esc(bp.license_audit.license_name) + "</strong><br><br>" +
+          "Permissions: " + esc(bp.license_audit.permissions.join(", ")) + "<br>" +
+          "Conditions: " + esc(bp.license_audit.conditions.join(", ")) + "<br><br>" +
+          esc(bp.license_audit.ethical_notice);
+
+        document.getElementById("sec-dl").innerHTML = bp.download_links.length
+          ? bp.download_links.map(function (dl) {
+              return "<div style='margin-bottom:6px;'>[" + esc(dl.category) + "] <a href='" + esc(dl.url) + "' target='_blank' rel='noopener' style='text-decoration:underline;'>" + esc(dl.label) + "</a></div>";
+            }).join("")
+          : "Local offline snapshot.";
+
+        document.getElementById("sec-setup").innerHTML =
+          "<strong>Stack:</strong> " + esc(bp.setup_guide.detected_stack.join(", ")) + "<br>" +
+          "<strong>Env Keys:</strong> " + esc(bp.setup_guide.env_variables.join(", ") || "None") + "<br><br>" +
+          "<pre class='glass-code'>" + esc(bp.setup_guide.run_commands.join("\n")) + "</pre>";
+
+        document.getElementById("sec-arch").innerHTML =
+          "<strong>Entrypoints:</strong> " + esc(bp.architecture.entrypoints.join(", ") || "None") + "<br><br>" +
+          "<pre class='glass-code'>" + esc(bp.architecture.mermaid_diagram) + "</pre>";
+
+        document.getElementById("sec-tree").innerHTML =
+          "<pre class='glass-code'>" + esc(bp.folder_tree) + "</pre>";
+
+        var tabs = document.getElementById("codeFileTabs");
+        tabs.innerHTML = "";
+        bp.key_files.forEach(function (f, i) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "studio-tab" + (i === 0 ? " active" : "");
+          btn.textContent = f.path;
+          btn.addEventListener("click", function () { showFile(i); });
+          tabs.appendChild(btn);
+        });
+        if (bp.key_files.length) showFile(0);
+      }
+
+      function showFile(idx) {
+        if (!lastBp || !lastBp.key_files[idx]) return;
+        var f = lastBp.key_files[idx];
+        document.querySelectorAll("#codeFileTabs button").forEach(function (b, i) {
+          b.classList.toggle("active", i === idx);
+        });
+        var links = "";
+        if (f.view_url) links += " • <a href='" + esc(f.view_url) + "' target='_blank' style='text-decoration:underline;'>GitHub</a>";
+        if (f.raw_url) links += " • <a href='" + esc(f.raw_url) + "' target='_blank' style='text-decoration:underline;'>Download</a>";
+        document.getElementById("codeFileMeta").innerHTML = esc(f.path) + " (" + f.size_bytes + " B)" + links;
+        document.getElementById("codeFileBody").textContent = f.content;
+      }
+
+      document.getElementById("runUrlBtn").addEventListener("click", function () {
+        var v = document.getElementById("repoUrlIn").value.trim();
+        if (v) analyze("github", v);
+      });
+      document.getElementById("runLocalBtn").addEventListener("click", function () {
+        var v = document.getElementById("repoLocalIn").value.trim();
+        if (v) analyze("local", v);
+      });
+      document.getElementById("runUserBtn").addEventListener("click", function () {
+        var u = document.getElementById("repoUserIn").value.trim();
+        if (!u) return;
+        fetch("/api/users/" + encodeURIComponent(u) + "/repos")
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            var box = document.getElementById("userReposBox");
+            box.innerHTML = (d.repositories || []).slice(0, 8).map(function (r) {
+              return "<button type='button' class='studio-tab' data-rurl='" + esc(r.html_url) + "'>" + esc(r.name) + "</button>";
+            }).join("");
+            box.querySelectorAll("button").forEach(function (b) {
+              b.addEventListener("click", function () { analyze("github", b.dataset.rurl); });
+            });
+          });
+      });
+
+      function dl(fmt, ext) {
+        if (!lastPayload || !lastBp) return;
+        if (fmt === "md") {
+          saveBlob(new Blob([lastBp.markdown_report], { type: "text/markdown" }), lastBp.repo.name + "_blueprint.md");
+          return;
+        }
+        if (fmt === "html") {
+          saveBlob(new Blob([lastBp.html_report], { type: "text/html" }), lastBp.repo.name + "_blueprint.html");
+          return;
+        }
+        var copy = Object.assign({}, lastPayload.body, { output_format: "pdf" });
+        fetch(lastPayload.endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(copy),
+        })
+          .then(function (r) { return r.blob(); })
+          .then(function (blob) { saveBlob(blob, lastBp.repo.name + "_blueprint." + ext); });
+      }
+      function saveBlob(blob, name) {
+        var u = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = u;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(u);
+      }
+      document.getElementById("btnExportPdf").addEventListener("click", function () { dl("pdf", "pdf"); });
+      document.getElementById("btnExportHtml").addEventListener("click", function () { dl("html", "html"); });
+      document.getElementById("btnExportMd").addEventListener("click", function () { dl("md", "md"); });
+    })();
+  </script>
+</body>
+</html>

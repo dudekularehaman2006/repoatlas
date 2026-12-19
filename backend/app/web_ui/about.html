@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About Rehaman — RepoAtlas Architect</title>
+  <link rel="stylesheet" href="/static/nexa.css" />
+</head>
+<body>
+  <div class="blob-field" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+  </div>
+
+  <div id="headerMount"></div>
+
+  <main class="container" style="padding-top:46px; padding-bottom:80px;">
+    <div class="section-head" style="margin-bottom:38px;">
+      <h2 id="devNameHead">Rehaman</h2>
+      <p id="devSubHead">Software Architect &amp; Full-Stack Developer &bull; Lovely Professional University</p>
+    </div>
+
+    <div class="glass-panel">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
+        <div>
+          <p id="devEdu" style="margin:0 0 8px; color:var(--cyan); font-weight:600;"></p>
+          <p id="devBio" style="margin:0; max-width:740px; color:var(--slate);"></p>
+        </div>
+        <button type="button" class="ghost-btn" id="toggleEditBtn">Edit Social Links &amp; Bio</button>
+      </div>
+
+      <div id="devSkills" style="margin-top:18px; display:flex; gap:8px; flex-wrap:wrap;"></div>
+
+      <div id="socialGrid" class="grid-3" style="margin-top:26px;"></div>
+
+      <div id="editForm" style="display:none; margin-top:24px; border-top:1px solid var(--glass-border); padding-top:20px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+          <input class="nexa-input" id="inName" type="text" placeholder="Full Name" />
+          <input class="nexa-input" id="inRole" type="text" placeholder="Role" />
+          <input class="nexa-input" id="inDegree" type="text" placeholder="Degree" />
+          <input class="nexa-input" id="inUniv" type="text" placeholder="University" />
+          <input class="nexa-input" id="inGit" type="text" placeholder="GitHub URL" />
+          <input class="nexa-input" id="inLinked" type="text" placeholder="LinkedIn URL" />
+          <input class="nexa-input" id="inEmail" type="text" placeholder="Email Address" />
+          <input class="nexa-input" id="inSkills" type="text" placeholder="Skills (comma separated)" />
+        </div>
+        <textarea class="nexa-textarea" id="inBio" rows="2" style="width:100%; margin-top:12px;" placeholder="Short professional bio"></textarea>
+        <button type="button" class="shimmer-btn" id="saveBtn" style="margin-top:12px;">Save Profile (Applied to Site &amp; PDF)</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="footerMount"></div>
+  <script src="/static/nexa_shell.js"></script>
+  <script>
+    (function () {
+      var dev = {
+        name: "Rehaman",
+        role: "Software Architect & Full-Stack Developer",
+        degree: "B.Tech in Computer Science & Engineering",
+        university: "Lovely Professional University",
+        bio: "Building developer tooling, static AST analysis pipelines, and ethical open-source learning software.",
+        skills: ["Python", "FastAPI", "TypeScript", "AST Analysis", "ReportLab PDF", "Docker"],
+        github_url: "https://github.com/rehaman",
+        linkedin_url: "https://www.linkedin.com/in/rehaman",
+        email: "rehaman@example.com"
+      };
+
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      function render() {
+        document.getElementById("devNameHead").textContent = dev.name;
+        document.getElementById("devSubHead").textContent = dev.role + " \u2022 " + dev.university;
+        document.getElementById("devEdu").textContent = dev.degree + " \u2022 " + dev.university;
+        document.getElementById("devBio").textContent = dev.bio;
+        document.getElementById("devSkills").innerHTML = (dev.skills || []).map(function (s) {
+          return '<span style="padding:5px 12px; border-radius:9999px; border:1px solid var(--glass-border); background:rgba(0,217,255,0.06); font-size:12.5px;">' + esc(s) + '</span>';
+        }).join("");
+
+        var cards = [];
+        if (dev.github_url) cards.push({ title: "GitHub", url: dev.github_url, label: dev.github_url });
+        if (dev.linkedin_url) cards.push({ title: "LinkedIn", url: dev.linkedin_url, label: dev.linkedin_url });
+        if (dev.email) cards.push({ title: "Email", url: "mailto:" + dev.email, label: dev.email });
+
+        document.getElementById("socialGrid").innerHTML = cards.map(function (c) {
+          return (
+            '<a class="feat-card" href="' + esc(c.url) + '" target="_blank" rel="noopener">' +
+            '  <div style="font-size:12px; color:var(--cyan); text-transform:uppercase; margin-bottom:8px;">Connect</div>' +
+            '  <h3 style="margin:0 0 6px;">' + esc(c.title) + '</h3>' +
+            '  <p style="word-break:break-all;">' + esc(c.label) + '</p>' +
+            '</a>'
+          );
+        }).join("");
+
+        document.getElementById("inName").value = dev.name || "";
+        document.getElementById("inRole").value = dev.role || "";
+        document.getElementById("inDegree").value = dev.degree || "";
+        document.getElementById("inUniv").value = dev.university || "";
+        document.getElementById("inGit").value = dev.github_url || "";
+        document.getElementById("inLinked").value = dev.linkedin_url || "";
+        document.getElementById("inEmail").value = dev.email || "";
+        document.getElementById("inSkills").value = (dev.skills || []).join(", ");
+        document.getElementById("inBio").value = dev.bio || "";
+      }
+
+      fetch("/api/developer")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (remote) {
+          if (remote) dev = remote;
+          var saved = localStorage.getItem("repoatlas_dev_profile");
+          if (saved) {
+            try { dev = Object.assign({}, dev, JSON.parse(saved)); } catch (e) {}
+          }
+          render();
+        })
+        .catch(function () { render(); });
+
+      document.getElementById("toggleEditBtn").addEventListener("click", function () {
+        var f = document.getElementById("editForm");
+        f.style.display = f.style.display === "none" ? "block" : "none";
+      });
+
+      document.getElementById("saveBtn").addEventListener("click", function () {
+        dev = {
+          name: document.getElementById("inName").value.trim() || "Rehaman",
+          role: document.getElementById("inRole").value.trim(),
+          degree: document.getElementById("inDegree").value.trim(),
+          university: document.getElementById("inUniv").value.trim(),
+          github_url: document.getElementById("inGit").value.trim(),
+          linkedin_url: document.getElementById("inLinked").value.trim(),
+          email: document.getElementById("inEmail").value.trim(),
+          skills: document.getElementById("inSkills").value.split(",").map(function (x) { return x.trim(); }).filter(Boolean),
+          bio: document.getElementById("inBio").value.trim(),
+        };
+        localStorage.setItem("repoatlas_dev_profile", JSON.stringify(dev));
+        render();
+        document.getElementById("editForm").style.display = "none";
+      });
+    })();
+  </script>
+</body>
+</html>

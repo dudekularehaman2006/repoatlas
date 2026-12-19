@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepoAtlas Studio — GitHub Analyzer &amp; PDF Compiler</title>
+  <link rel="stylesheet" href="/static/nexa.css" />
+</head>
+<body>
+  <div class="blob-field" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+  </div>
+
+  <div id="headerMount"></div>
+
+  <main class="container" style="padding-top:46px; padding-bottom:80px;">
+    <div class="section-head" style="margin-bottom:34px;">
+      <h2>Repository Studio</h2>
+      <p>Analyze any public GitHub URL, browse a user's repositories, or test offline on a local folder.</p>
+    </div>
+
+    <div class="glass-panel">
+      <div class="pill-tabs">
+        <button type="button" class="pill-tab active" data-rmode="url">GitHub URL</button>
+        <button type="button" class="pill-tab" data-rmode="user">GitHub Username</button>
+        <button type="button" class="pill-tab" data-rmode="local">Local Folder (Offline)</button>
+      </div>
+
+      <div id="rmode-url" class="input-row">
+        <input class="nexa-input" id="repoUrlIn" type="text" value="https://github.com/fastapi/fastapi" placeholder="https://github.com/owner/repo" />
+        <button id="runUrlBtn" class="shimmer-btn" type="button">Generate Blueprint</button>
+      </div>
+      <div id="rmode-user" class="input-row" style="display:none;">
+        <input class="nexa-input" id="repoUserIn" type="text" placeholder="GitHub username (e.g. tiangolo)" />
+        <button id="runUserBtn" class="shimmer-btn" type="button">Load Public Repos</button>
+      </div>
+      <div id="rmode-local" class="input-row" style="display:none;">
+        <input class="nexa-input" id="repoLocalIn" type="text" value=".." placeholder="Local directory path (e.g. ..)" />
+        <button id="runLocalBtn" class="shimmer-btn" type="button">Analyze Local Folder</button>
+      </div>
+
+      <div style="margin-top:14px; display:flex; gap:18px; flex-wrap:wrap; font-size:13.5px; color:var(--slate); align-items:center;">
+        <label><input type="checkbox" id="includeCodeChk" checked /> Include Code Explorer</label>
+        <label><input type="checkbox" id="enableAiChk" checked /> Include Architecture &amp; Viva Questions</label>
+        <label>Max Files <input id="maxFilesIn" type="number" value="12" min="1" max="25" class="nexa-input" style="width:72px; min-width:72px; padding:5px 9px;" /></label>
+        <input id="aiKeyIn" type="password" placeholder="Optional Gemini/Groq API key (leave blank for deterministic mode)" class="nexa-input" style="min-width:260px; padding:6px 10px; font-size:12.5px;" />
+      </div>
+
+      <div id="userReposBox" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;"></div>
+      <div id="studioMsg" style="margin-top:12px; font-size:13.5px; color:var(--cyan);"></div>
+    </div>
+
+    <div id="resultsWrap" style="display:none;">
+      <div class="glass-panel" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+        <div>
+          <div style="font-size:12px; color:var(--cyan); text-transform:uppercase; letter-spacing:0.06em;">Compiled Blueprint</div>
+          <strong id="bpTitle" style="font-family:var(--font-head); font-size:24px;"></strong>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="shimmer-btn" id="btnPdf">Download Clickable PDF</button>
+          <button type="button" class="ghost-btn" id="btnHtml">Sectioned HTML</button>
+          <button type="button" class="ghost-btn" id="btnMd">Markdown</button>
+        </div>
+      </div>
+
+      <div class="split-shell">
+        <div>
+          <button type="button" class="rail-btn active" data-sec="lic">1. License &amp; Ethics</button>
+          <button type="button" class="rail-btn" data-sec="dl">2. Software &amp; Links</button>
+          <button type="button" class="rail-btn" data-sec="setup">3. Setup &amp; Env</button>
+          <button type="button" class="rail-btn" data-sec="arch">4. AST Architecture</button>
+          <button type="button" class="rail-btn" data-sec="devops">5. DevOps Readiness</button>
+          <button type="button" class="rail-btn" data-sec="tree">6. Folder Tree</button>
+          <button type="button" class="rail-btn" data-sec="code">7. Code Explorer</button>
+          <button type="button" class="rail-btn" data-sec="ai">8. AI &amp; Viva Prep</button>
+        </div>
+
+        <div>
+          <div class="glass-panel sec-view" id="sec-lic"></div>
+          <div class="glass-panel sec-view" id="sec-dl" style="display:none;"></div>
+          <div class="glass-panel sec-view" id="sec-setup" style="display:none;"></div>
+          <div class="glass-panel sec-view" id="sec-arch" style="display:none;"></div>
+          <div class="glass-panel sec-view" id="sec-devops" style="display:none;"></div>
+          <div class="glass-panel sec-view" id="sec-tree" style="display:none;"></div>
+          <div class="glass-panel sec-view" id="sec-code" style="display:none;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;" id="codeFileTabs"></div>
+            <div id="codeFileMeta" style="font-size:13px; color:var(--muted); margin-bottom:10px;"></div>
+            <pre class="nexa-code" id="codeFileBody"></pre>
+          </div>
+          <div class="glass-panel sec-view" id="sec-ai" style="display:none;"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footerMount"></div>
+  <script src="/static/nexa_shell.js"></script>
+  <script>
+    (function () {
+      var lastPayload = null;
+      var lastBp = null;
+
+      function switchMode(mode) {
+        document.querySelectorAll(".pill-tab").forEach(function (t) {
+          t.classList.toggle("active", t.dataset.rmode === mode);
+        });
+        ["url", "user", "local"].forEach(function (m) {
+          document.getElementById("rmode-" + m).style.display = m === mode ? "flex" : "none";
+        });
+      }
+
+      document.querySelectorAll(".pill-tab").forEach(function (t) {
+        t.addEventListener("click", function () { switchMode(t.dataset.rmode); });
+      });
+
+      document.querySelectorAll(".rail-btn").forEach(function (b) {
+        b.addEventListener("click", function () {
+          document.querySelectorAll(".rail-btn").forEach(function (x) { x.classList.remove("active"); });
+          b.classList.add("active");
+          document.querySelectorAll(".sec-view").forEach(function (v) { v.style.display = "none"; });
+          document.getElementById("sec-" + b.dataset.sec).style.display = "block";
+        });
+      });
+
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      function getSavedDev() {
+        try {
+          var s = localStorage.getItem("repoatlas_dev_profile");
+          return s ? JSON.parse(s) : null;
+        } catch (e) { return null; }
+      }
+
+      function runAnalyze(kind, value) {
+        var msg = document.getElementById("studioMsg");
+        msg.textContent = "Analyzing repository structure, SPDX license, and AST imports...";
+        var includeCode = document.getElementById("includeCodeChk").checked;
+        var enableAi = document.getElementById("enableAiChk").checked;
+        var aiKey = (document.getElementById("aiKeyIn").value || "").trim() || null;
+        var maxFiles = Number(document.getElementById("maxFilesIn").value || 12);
+        var endpoint = kind === "local" ? "/api/analyze-local" : "/api/analyze";
+        var body = kind === "local"
+          ? { local_path: value, include_code: includeCode, max_files: maxFiles, output_format: "json", enable_ai: enableAi, ai_api_key: aiKey, developer: getSavedDev() }
+          : { repo_url: value, include_code: includeCode, max_files: maxFiles, output_format: "json", enable_ai: enableAi, ai_api_key: aiKey, developer: getSavedDev() };
+
+        fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.detail || "Analysis failed.");
+            lastPayload = { endpoint: endpoint, body: body };
+            lastBp = res.d;
+            msg.textContent = "";
+            renderBlueprint(res.d);
+          })
+          .catch(function (err) { msg.textContent = err.message; });
+      }
+
+      function renderBlueprint(bp) {
+        document.getElementById("resultsWrap").style.display = "block";
+        document.getElementById("bpTitle").textContent = bp.repo.full_name + " (" + bp.license_audit.spdx_id + ")";
+
+        document.getElementById("sec-lic").innerHTML =
+          "<h3 style='margin-top:0; font-family:var(--font-head);'>" + esc(bp.license_audit.license_name) + "</h3>" +
+          "<p><strong>Category:</strong> " + esc(bp.license_audit.category.toUpperCase()) + "</p>" +
+          "<p><strong>Permissions:</strong> " + esc(bp.license_audit.permissions.join(", ")) + "</p>" +
+          "<p><strong>Conditions:</strong> " + esc(bp.license_audit.conditions.join(", ")) + "</p>" +
+          "<p style='margin-bottom:0; color:var(--slate);'>" + esc(bp.license_audit.ethical_notice) + "</p>";
+
+        document.getElementById("sec-dl").innerHTML = bp.download_links.length
+          ? "<table class='nexa-table'><thead><tr><th>Category</th><th>Clickable Resource</th></tr></thead><tbody>" +
+            bp.download_links.map(function (dl) {
+              return "<tr><td style='color:var(--slate);'>" + esc(dl.category) + "</td><td><a href='" + esc(dl.url) + "' target='_blank' rel='noopener'>" + esc(dl.label) + "</a></td></tr>";
+            }).join("") + "</tbody></table>"
+          : "<p style='color:var(--slate);'>Local offline snapshot (no remote download URLs).</p>";
+
+        document.getElementById("sec-setup").innerHTML =
+          "<p><strong>Stack:</strong> " + esc(bp.setup_guide.detected_stack.join(", ") || "Mixed") + "</p>" +
+          "<p><strong>Prerequisites:</strong> " + esc(bp.setup_guide.prerequisites.join(", ")) + "</p>" +
+          "<p><strong>Env Keys:</strong> " + esc(bp.setup_guide.env_variables.join(", ") || "None detected") + "</p>" +
+          "<pre class='nexa-code'>" + esc(bp.setup_guide.run_commands.join("\n")) + "</pre>";
+
+        document.getElementById("sec-arch").innerHTML =
+          "<p><strong>Entrypoints:</strong> " + esc(bp.architecture.entrypoints.join(", ") || "None matched") + "</p>" +
+          "<p><strong>Detected Routes:</strong> " + esc(bp.architecture.detected_routes.join(", ") || "None") + "</p>" +
+          "<pre class='nexa-code'>" + esc(bp.architecture.mermaid_diagram) + "</pre>";
+
+        var dops = bp.devops_audit || { score: 0, grade: "D", detected_tools: [], checks: [], recommendations: [] };
+        document.getElementById("sec-devops").innerHTML =
+          "<h3 style='margin-top:0; font-family:var(--font-head);'>DevOps Maturity Score: <span style='color:var(--cyan);'>" +
+          dops.score + "/100 (Grade " + esc(dops.grade) + ")</span></h3>" +
+          "<p><strong>Detected DevOps Tools:</strong> " + esc((dops.detected_tools || []).join(", ") || "None detected") + "</p>" +
+          "<table class='nexa-table'><thead><tr><th>Status</th><th>Check</th><th>Details</th></tr></thead><tbody>" +
+          (dops.checks || []).map(function (c) {
+            var st = c.passed ? "<span style='color:#10b981;font-weight:700;'>PASS</span>" : "<span style='color:#f59e0b;font-weight:700;'>MISSING</span>";
+            return "<tr><td>" + st + "</td><td>" + esc(c.name) + " (" + c.weight + " pts)</td><td style='color:var(--slate);'>" + esc(c.detail) + "</td></tr>";
+          }).join("") +
+          "</tbody></table>" +
+          "<p style='margin:14px 0 6px; font-weight:700;'>Actionable Recommendations:</p><ul style='margin:0; color:var(--slate);'>" +
+          (dops.recommendations || []).map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("") + "</ul>";
+
+        document.getElementById("sec-tree").innerHTML = "<pre class='nexa-code'>" + esc(bp.folder_tree) + "</pre>";
+
+        var ai = bp.ai_insights;
+        document.getElementById("sec-ai").innerHTML = ai && ai.enabled
+          ? "<h3 style='margin-top:0; font-family:var(--font-head);'>Architecture Brief &amp; Viva Prep <span style='font-size:13px; color:var(--cyan);'>(" + esc(ai.provider_used) + ")</span></h3>" +
+            "<p style='color:var(--slate);'>" + esc(ai.architecture_summary) + "</p>" +
+            "<p style='font-weight:700; margin-bottom:6px;'>5 Likely Interview &amp; Viva Questions:</p>" +
+            "<ol style='margin:0; color:var(--white);'>" + (ai.viva_questions || []).map(function (q) { return "<li style='margin-bottom:6px;'>" + esc(q) + "</li>"; }).join("") + "</ol>"
+          : "<p style='color:var(--slate);'>Enable 'Include Architecture &amp; Viva Questions' above and re-run analysis.</p>";
+
+        var tabs = document.getElementById("codeFileTabs");
+        tabs.innerHTML = "";
+        bp.key_files.forEach(function (f, i) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "pill-tab" + (i === 0 ? " active" : "");
+          b.textContent = f.path;
+          b.addEventListener("click", function () { showFile(i); });
+          tabs.appendChild(b);
+        });
+        if (bp.key_files.length) showFile(0);
+      }
+
+      function showFile(idx) {
+        if (!lastBp || !lastBp.key_files[idx]) return;
+        var f = lastBp.key_files[idx];
+        document.querySelectorAll("#codeFileTabs button").forEach(function (b, i) { b.classList.toggle("active", i === idx); });
+        var links = [];
+        if (f.view_url) links.push("<a href='" + esc(f.view_url) + "' target='_blank' rel='noopener' style='color:var(--cyan);'>View on GitHub</a>");
+        if (f.raw_url) links.push("<a href='" + esc(f.raw_url) + "' target='_blank' rel='noopener' style='color:var(--cyan);'>Download Raw</a>");
+        document.getElementById("codeFileMeta").innerHTML =
+          "<strong>" + esc(f.path) + "</strong> (" + f.size_bytes + " B &bull; " + esc(f.language) + " &bull; " + f.redacted_secrets_count + " redacted)" +
+          (links.length ? " &bull; " + links.join(" &middot; ") : "");
+        document.getElementById("codeFileBody").textContent = f.content;
+      }
+
+      document.getElementById("runUrlBtn").addEventListener("click", function () {
+        var v = document.getElementById("repoUrlIn").value.trim();
+        if (v) runAnalyze("github", v);
+      });
+      document.getElementById("runLocalBtn").addEventListener("click", function () {
+        var v = document.getElementById("repoLocalIn").value.trim();
+        if (v) runAnalyze("local", v);
+      });
+      document.getElementById("runUserBtn").addEventListener("click", function () {
+        var u = document.getElementById("repoUserIn").value.trim();
+        if (!u) return;
+        document.getElementById("studioMsg").textContent = "Loading public repositories for @" + u + "...";
+        fetch("/api/users/" + encodeURIComponent(u) + "/repos")
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.detail || "Could not load user repositories.");
+            document.getElementById("studioMsg").textContent = "";
+            var box = document.getElementById("userReposBox");
+            box.innerHTML = (res.d.repositories || []).slice(0, 10).map(function (r) {
+              return "<button type='button' class='pill-tab' data-rurl='" + esc(r.html_url) + "'>" + esc(r.name) + "</button>";
+            }).join("");
+            box.querySelectorAll("button").forEach(function (b) {
+              b.addEventListener("click", function () { runAnalyze("github", b.dataset.rurl); });
+            });
+          })
+          .catch(function (err) { document.getElementById("studioMsg").textContent = err.message; });
+      });
+
+      function saveBlob(blob, filename) {
+        var u = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = u;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(u);
+      }
+      function exportFmt(fmt, ext) {
+        if (!lastPayload || !lastBp) return;
+        if (fmt === "md") { saveBlob(new Blob([lastBp.markdown_report], { type: "text/markdown" }), lastBp.repo.name + "_blueprint.md"); return; }
+        if (fmt === "html") { saveBlob(new Blob([lastBp.html_report], { type: "text/html" }), lastBp.repo.name + "_blueprint.html"); return; }
+        var body = Object.assign({}, lastPayload.body, { output_format: "pdf" });
+        fetch(lastPayload.endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+          .then(function (r) { return r.blob(); })
+          .then(function (b) { saveBlob(b, lastBp.repo.name + "_blueprint." + ext); });
+      }
+      document.getElementById("btnPdf").addEventListener("click", function () { exportFmt("pdf", "pdf"); });
+      document.getElementById("btnHtml").addEventListener("click", function () { exportFmt("html", "html"); });
+      document.getElementById("btnMd").addEventListener("click", function () { exportFmt("md", "md"); });
+
+      // Handle ?mode= and ?repo= query parameters (used by Chrome Extension & Home cards)
+      var params = new URLSearchParams(window.location.search);
+      var modeParam = params.get("mode");
+      if (modeParam && ["url", "user", "local"].indexOf(modeParam) !== -1) {
+        switchMode(modeParam);
+      }
+      var repoParam = params.get("repo");
+      if (repoParam) {
+        switchMode("url");
+        document.getElementById("repoUrlIn").value = repoParam;
+        runAnalyze("github", repoParam);
+      }
+    })();
+  </script>
+</body>
+</html>

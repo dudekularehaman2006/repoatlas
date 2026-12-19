@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>RepoAtlas Extension</title>
+  <style>
+    body {
+      margin: 0;
+      width: 310px;
+      padding: 16px;
+      background: #01040a;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+    h3 { margin: 0 0 6px; font-size: 16px; }
+    p { margin: 0 0 12px; font-size: 12.5px; color: #8b97b1; }
+    label { display: block; font-size: 11.5px; color: #a0aabf; margin-bottom: 4px; }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.04);
+      color: #fff;
+      font-size: 12.5px;
+      margin-bottom: 10px;
+    }
+    button {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 9999px;
+      border: 0;
+      background: #00d9ff;
+      color: #01040a;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+    button.secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    #msg { font-size: 12px; color: #00d9ff; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <h3>RepoAtlas</h3>
+  <p>Open any GitHub repository directly in RepoAtlas Studio.</p>
+  <label for="studioUrl">RepoAtlas Server URL</label>
+  <input id="studioUrl" type="text" placeholder="http://127.0.0.1:8000" />
+  <button id="openCurrentBtn" type="button">Analyze Current GitHub Tab</button>
+  <button id="saveBtn" class="secondary" type="button">Save Server URL</button>
+  <div id="msg"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
