@@ -212,6 +212,20 @@ def test_github_401_token_fallback(monkeypatch):
     assert resp.status_code == 200
 
 
+def test_fastapi_app_health_and_metrics():
+    from fastapi.testclient import TestClient
+    from app.main import app as fastapi_app
+
+    client = TestClient(fastapi_app)
+    r = client.get("/health/ready")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ready"
+    m = client.get("/metrics")
+    assert m.status_code == 200
+    assert "repoatlas_requests_total" in m.text
+
+
+
 
 
 
