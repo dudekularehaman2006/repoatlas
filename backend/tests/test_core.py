@@ -194,6 +194,25 @@ def test_ai_insights_deterministic_fallback_and_pdf_render(tmp_path: Path):
     assert pdf_bytes.startswith(b"%PDF-")
 
 
+def test_github_401_token_fallback(monkeypatch):
+    import asyncio
+    import httpx
+    from app.core import github_client
+
+    monkeypatch.setenv("GITHUB_TOKEN", "bad_expired_token_123456")
+
+    class DummyClient:
+        async def get(self, url, params=None, headers=None):
+            req = httpx.Request("GET", url, headers=headers)
+            if headers and "Authorization" in headers:
+                return httpx.Response(401, request=req)
+            return httpx.Response(200, request=req, json={"ok": True})
+
+    resp = asyncio.run(github_client._github_get(DummyClient(), "https://api.github.com/test"))
+    assert resp.status_code == 200
+
+
+
 
 
 

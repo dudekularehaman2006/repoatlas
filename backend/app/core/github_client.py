@@ -48,16 +48,29 @@ def parse_github_repo_url(repo_url: str) -> tuple[str, str]:
     return owner, repo
 
 
-def _build_headers() -> dict[str, str]:
+def _build_headers(include_auth: bool = True) -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "RepoAtlas/0.1",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    token = os.getenv("GITHUB_TOKEN", "").strip()
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
+    if include_auth:
+        token = os.getenv("GITHUB_TOKEN", "").strip().strip('"').strip("'")
+        if token and token.lower() not in {"none", "null", "undefined"} and len(token) >= 10:
+            headers["Authorization"] = f"Bearer {token}"
     return headers
+
+
+async def _github_get(
+    client: httpx.AsyncClient,
+    url: str,
+    params: dict | None = None,
+) -> httpx.Response:
+    """Perform GET with automatic unauthenticated retry if a configured token returns 401."""
+    resp = await client.get(url, params=params, headers=_build_headers(include_auth=True))
+    if resp.status_code == 401 and "Authorization" in resp.request.headers:
+        resp = await client.get(url, params=params, headers=_build_headers(include_auth=False))
+    return resp
 
 
 def _handle_github_error(response: httpx.Response, context: str) -> None:
@@ -86,8 +99,9 @@ async def list_user_public_repos(
     if not _OWNER_REPO_RE.match(clean_user):
         raise GitHubClientError("Invalid GitHub username.", 400)
 
-    async with httpx.AsyncClient(timeout=15.0, headers=_build_headers()) as client:
-        resp = await client.get(
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await _github_get(
+            client,
             f"{GITHUB_API_BASE}/users/{clean_user}/repos",
             params={"type": "owner", "sort": "updated", "per_page": min(limit, 50)},
         )
@@ -120,19 +134,21 @@ async def list_user_public_repos(
 
 async def fetch_repo_snapshot(owner: str, repo: str) -> tuple[RepoSummary, list[dict]]:
     """Fetch repository metadata, latest commit SHA, and recursive git tree."""
-    async with httpx.AsyncClient(timeout=20.0, headers=_build_headers()) as client:
-        repo_resp = await client.get(f"{GITHUB_API_BASE}/repos/{owner}/{repo}")
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        repo_resp = await _github_get(client, f"{GITHUB_API_BASE}/repos/{owner}/{repo}")
         _handle_github_error(repo_resp, f"repository '{owner}/{repo}'")
         data = repo_resp.json()
 
         default_branch = data.get("default_branch", "main")
-        commit_resp = await client.get(
-            f"{GITHUB_API_BASE}/repos/{owner}/{repo}/commits/{default_branch}"
+        commit_resp = await _github_get(
+            client,
+            f"{GITHUB_API_BASE}/repos/{owner}/{repo}/commits/{default_branch}",
         )
         _handle_github_error(commit_resp, f"branch '{default_branch}'")
         commit_sha = commit_resp.json()["sha"]
 
-        tree_resp = await client.get(
+        tree_resp = await _github_get(
+            client,
             f"{GITHUB_API_BASE}/repos/{owner}/{repo}/git/trees/{commit_sha}",
             params={"recursive": "1"},
         )
@@ -167,9 +183,10 @@ async def fetch_files_content(
     if not paths:
         return {}
 
-    async with httpx.AsyncClient(timeout=20.0, headers=_build_headers()) as client:
+    async with httpx.AsyncClient(timeout=20.0) as client:
         async def _get_one(path: str) -> tuple[str, str | None]:
-            resp = await client.get(
+            resp = await _github_get(
+                client,
                 f"{GITHUB_API_BASE}/repos/{owner}/{repo}/contents/{path}",
                 params={"ref": commit_sha},
             )
